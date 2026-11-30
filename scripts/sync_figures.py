@@ -20,11 +20,14 @@ FOLDERS = {
     "CLASS1": "class1",
     "CLASS1/timeseries": "class1_timeseries",
     "CLASS1/maps": "class1_maps",
+    "CLASS4/profiles/Error_profiles": "error_profiles",
     "CLASS4/profiles": "profiles", "CLASS4/radar": "radar",
     "CLASS4/SST_drifters": "sst_drifters", "CLASS4/UV_drifters": "uv_drifters",
     "CLASS4/aice": "aice",
     "lagrangian": "lagrangian", "eddy_tracking": "eddy_tracking",
     "ocean_dynamics": "ocean_dynamics",
+    "surface-dynamics-diagnostics/PSD": "psd",
+    "surface_dynamics_diagnostics/PSD": "psd",
     "surface-dynamics-diagnostics/global_velocity/maps": "surface_maps",
     "surface-dynamics-diagnostics/global_velocity/timeseries": "surface_timeseries",
     "surface_dynamics_diagnostics/global_velocity/maps": "surface_maps",
@@ -135,11 +138,23 @@ def main():
                     if re.search(r"(?<![a-z0-9])" + token + r"(?![a-z0-9])", src.stem, re.I):
                         detected_variable = label
                         break
+        extra = {}
+        if group == "psd":
+            detected_variable = {"SSH": "Sea surface height (SSH)", "SST": "Sea surface temperature"}.get(src.parent.name.upper(), detected_variable)
+            match = re.match(r"(.+?)_lead[_-]?\d+(?:_|$)", src.stem, re.I)
+            if match:
+                region = match.group(1).replace("_", " ")
+            extra["spectral_range"] = "500–50 km zoom" if "_zoom_500_50km" in src.stem.lower() else "Full spectrum"
+        if group == "error_profiles":
+            match = re.search(r"(?<![a-z0-9])lt[_-]?(\d+)(?![a-z0-9])", src.stem, re.I)
+            if match:
+                day = int(match.group(1))
         lead = f"Day {day:02d}" if day is not None else "All leads"
         catalog.setdefault(group, []).append({
             "type": kind, "url": "/" + relative.as_posix(), "file": src.name,
             "label": src.stem.replace("_", " "), "region": region, "lead": lead,
             "forecast_day": day,
+            **extra,
             **(class1_metadata(src.relative_to(source)) if group.startswith("class1") else {}),
             "variable": detected_variable
         })
@@ -153,6 +168,8 @@ def main():
                 if folder == "CLASS1" and src.is_relative_to(source / "CLASS1" / "maps"):
                     continue
                 if folder == "CLASS1" and src.is_relative_to(source / "CLASS1" / "timeseries"):
+                    continue
+                if folder == "CLASS4/profiles" and src.is_relative_to(source / "CLASS4/profiles/Error_profiles"):
                     continue
                 add(src, group)
 
